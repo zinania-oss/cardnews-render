@@ -182,6 +182,27 @@ async function listCardSets(root) {
 const DEFAULT_MOTION_MS = 4000;
 const DEFAULT_FPS = 30;
 
+// The ubuntu-latest image does not ship ffmpeg in PATH, so install it on first use.
+let ffmpegReady = false;
+function ensureFfmpeg() {
+  if (ffmpegReady) return 'ffmpeg';
+  try {
+    execSync('ffmpeg -version', { stdio: 'ignore', timeout: 30000 });
+    ffmpegReady = true;
+    return 'ffmpeg';
+  } catch {
+    console.log('ffmpeg: not found, installing via apt');
+  }
+  try {
+    execSync('sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg', { stdio: 'inherit', timeout: 420000 });
+    ffmpegReady = true;
+    return 'ffmpeg';
+  } catch (error) {
+    console.log('WARN ffmpeg install failed:', error.message);
+    return null;
+  }
+}
+
 async function renderMotion(browser, setDir) {
   const motionPath = path.join(setDir, 'motion.html');
   try {
@@ -242,12 +263,22 @@ async function renderMotion(browser, setDir) {
   const outDir = path.join(setDir, 'out');
   await fs.mkdir(outDir, { recursive: true });
   const mp4 = path.join(outDir, 'motion.mp4');
+  const ffmpeg = ensureFfmpeg();
+  if (!ffmpeg) {
+    await page.close().catch(() => {});
+    return null;
+  }
   // H.264 + yuv420p + faststart so Instagram and browsers accept it as-is.
-  execSync(
-    `ffmpeg -y -loglevel error -framerate ${fps} -i "${path.join(frameDir, 'frame_%04d.png')}" ` +
-      `-c:v libx264 -preset medium -crf 20 -pix_fmt yuv420p -movflags +faststart "${mp4}"`,
-    { stdio: 'inherit', timeout: 600000 },
-  );
+  try {
+    execSync(
+      `${ffmpeg} -y -loglevel error -framerate ${fps} -i "${path.join(frameDir, 'frame_%04d.png')}" ` +
+        `-c:v libx264 -preset medium -crf 20 -pix_fmt yuv420p -movflags +faststart "${mp4}"`,
+      { stdio: 'inherit', timeout: 600000 },
+    );
+  } catch (error) {
+    console.log('WARN ffmpeg encode failed:', error.message);
+    return null;
+  }
   const stat = await fs.stat(mp4);
   console.log(`motion: ${path.relative(process.cwd(), mp4)} ${frameCount} frames @${fps}fps, ${(stat.size / 1024).toFixed(0)}KB`);
   return mp4;
