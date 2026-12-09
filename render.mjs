@@ -150,6 +150,25 @@ async function bootstrapFonts() {
 }
 
 async function listCardSets(root) {
+  const isFile = (p) => fs.stat(p).then((st) => st.isFile()).catch(() => false);
+  const collect = async (dir, depth) => {
+    const hasStatic = await isFile(path.join(dir, 'index.html'));
+    const hasMotion = await isFile(path.join(dir, 'motion.html'));
+    if (hasStatic || hasMotion) return [dir];
+    if (depth <= 0) return [];
+    let entries;
+    try {
+      entries = await fs.readdir(dir, { withFileTypes: true });
+    } catch {
+      return [];
+    }
+    const nested = [];
+    for (const entry of entries) {
+      if (!entry.isDirectory()) continue;
+      nested.push(...(await collect(path.join(dir, entry.name), depth - 1)));
+    }
+    return nested;
+  };
   let entries;
   try {
     entries = await fs.readdir(root, { withFileTypes: true });
@@ -159,16 +178,9 @@ async function listCardSets(root) {
   const sets = [];
   for (const entry of entries) {
     if (!entry.isDirectory()) continue;
-    const dir = path.join(root, entry.name);
-    const hasStatic = await fs
-      .stat(path.join(dir, 'index.html'))
-      .then((st) => st.isFile())
-      .catch(() => false);
-    const hasMotion = await fs
-      .stat(path.join(dir, 'motion.html'))
-      .then((st) => st.isFile())
-      .catch(() => false);
-    if (hasStatic || hasMotion) sets.push(dir);
+    // A set is a folder with index.html/motion.html; a group folder (e.g. cards/fridge-menu-v2/a)
+    // is scanned one level deeper so direction subfolders each render on their own.
+    sets.push(...(await collect(path.join(root, entry.name), 1)));
   }
   return sets.sort();
 }
