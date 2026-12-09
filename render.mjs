@@ -160,12 +160,15 @@ async function listCardSets(root) {
   for (const entry of entries) {
     if (!entry.isDirectory()) continue;
     const dir = path.join(root, entry.name);
-    try {
-      const stat = await fs.stat(path.join(dir, 'index.html'));
-      if (stat.isFile()) sets.push(dir);
-    } catch {
-      // no index.html in this folder
-    }
+    const hasStatic = await fs
+      .stat(path.join(dir, 'index.html'))
+      .then((st) => st.isFile())
+      .catch(() => false);
+    const hasMotion = await fs
+      .stat(path.join(dir, 'motion.html'))
+      .then((st) => st.isFile())
+      .catch(() => false);
+    if (hasStatic || hasMotion) sets.push(dir);
   }
   return sets.sort();
 }
@@ -335,9 +338,15 @@ const browser = await puppeteer.launch({
 
 let total = 0;
 for (const [index, setDir] of setDirs.entries()) {
-  const files = await renderSet(browser, setDir, index === 0);
-  total += files.length;
-  for (const file of files) console.log('rendered', file);
+  const hasStatic = await fs
+    .stat(path.join(setDir, 'index.html'))
+    .then((st) => st.isFile())
+    .catch(() => false);
+  if (hasStatic) {
+    const files = await renderSet(browser, setDir, index === 0);
+    total += files.length;
+    for (const file of files) console.log('rendered', file);
+  }
   try {
     const video = await renderMotion(browser, setDir);
     if (video) {
