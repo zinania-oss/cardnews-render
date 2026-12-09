@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>motion render test</title>
+<style>
+  @page { margin: 0; }
+  html, body { margin: 0; padding: 0; background: #111; }
+  .card {
+    width: 1080px; height: 1350px; box-sizing: border-box; position: relative; overflow: hidden;
+    background: #111; color: #fff; padding: 96px;
+    display: flex; flex-direction: column; justify-content: center; gap: 32px;
+    font-family: "Pretendard", "Noto Sans CJK KR", sans-serif;
+    word-break: keep-all;
+  }
+  h1 { font-size: 104px; line-height: 1.2; letter-spacing: -0.03em; margin: 0; font-weight: 800; }
+  p  { font-size: 40px; line-height: 1.5; margin: 0; opacity: .8; }
+  .bar { position: absolute; left: 96px; right: 96px; bottom: 120px; height: 8px; background: #2a2a2a; }
+  .bar i { display: block; height: 100%; background: #fff; width: 0; }
+  small { position: absolute; left: 96px; top: 96px; font-size: 26px; letter-spacing: .16em; opacity: .5; font-family: monospace; }
+</style>
+</head>
+<body>
+<section class="card" data-card>
+  <small>MOTION TEST</small>
+  <h1 id="title">움직이는 카드 렌더 테스트</h1>
+  <p id="sub">프레임 단위 캡처 → MP4</p>
+  <div class="bar"><i id="bar"></i></div>
+</section>
+
+<script>
+  // Deterministic timeline: given t (ms), place every element where it belongs.
+  const DURATION = 3000;
+  const title = document.getElementById('title');
+  const sub = document.getElementById('sub');
+  const bar = document.getElementById('bar');
+  const easeOut = (x) => 1 - Math.pow(1 - x, 3);
+  const clamp01 = (x) => Math.max(0, Math.min(1, x));
+
+  window.__DURATION = DURATION;
+  window.__FPS = 30;
+
+  window.__seek = function (t) {
+    const a = easeOut(clamp01(t / 900));            // title in
+    const b = easeOut(clamp01((t - 400) / 900));    // subtitle in
+    title.style.opacity = a;
+    title.style.transform = `translateY(${(1 - a) * 48}px)`;
+    sub.style.opacity = b * 0.8;
+    sub.style.transform = `translateY(${(1 - b) * 24}px)`;
+    bar.style.width = `${clamp01(t / DURATION) * 100}%`;
+  };
+  window.__seek(0);
+</script>
+</body>
+</html>
