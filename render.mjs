@@ -284,6 +284,60 @@ async function renderMotion(browser, setDir) {
   return mp4;
 }
 
+const HEADLINE_SELECTOR = 'h1, h2, .h-xl, .h-statement, .h-display, .title';
+
+// Per-set font proof: what the CSS asks for, whether that family is really present
+// (width probe + document.fonts.check), and which font files Chrome actually used
+// (CDP CSS.getPlatformFontsForNode). Needed because document.fonts.check alone can
+// answer true for a family the page never resolved.
+async function fontProof(page, selector = HEADLINE_SELECTOR) {
+  const computed = await page.evaluate((sel) => {
+    const cards = [...document.querySelectorAll('[data-card]')];
+    const perCard = cards.map((card, i) => {
+      const el = card.querySelector(sel) || card.querySelector('p, div');
+      if (!el) return { card: i + 1, element: null };
+      const cs = getComputedStyle(el);
+      const probe = document.createElement('span');
+      probe.textContent = '한글 가나다';
+      probe.style.cssText = `position:absolute;visibility:hidden;white-space:nowrap;font:${cs.fontWeight} 100px ${cs.fontFamily}`;
+      document.body.appendChild(probe);
+      const width = Math.round(probe.getBoundingClientRect().width);
+      probe.remove();
+      const families = cs.fontFamily.split(',').map((x) => x.trim().replace(/^["']|["']$/g, ''));
+      const checks = {};
+      for (const f of families.slice(0, 4)) {
+        try { checks[f] = document.fonts.check(`${cs.fontWeight} 100px "${f}"`, '한글 가나다'); } catch { checks[f] = null; }
+      }
+      return { card: i + 1, text: el.textContent.trim().slice(0, 40), family: cs.fontFamily, weight: cs.fontWeight, probeWidth100px: width, fontChecks: checks };
+    });
+    const loaded = [...new Set([...document.fonts].filter((f) => f.status === 'loaded').map((f) => `${f.family}:${f.weight}`))];
+    return { perCard, loaded };
+  }, selector);
+
+  let actual = [];
+  try {
+    const client = await page.createCDPSession();
+    await client.send('DOM.enable');
+    await client.send('CSS.enable');
+    const { root } = await client.send('DOM.getDocument', { depth: -1 });
+    const { nodeIds } = await client.send('DOM.querySelectorAll', { nodeId: root.nodeId, selector: '[data-card]' });
+    for (const [i, nodeId] of nodeIds.entries()) {
+      const { nodeId: headId } = await client.send('DOM.querySelector', { nodeId, selector });
+      if (!headId) continue;
+      try {
+        const info = await client.send('CSS.getPlatformFontsForNode', { nodeId: headId });
+        actual.push({ card: i + 1, fonts: info.fonts.map((f) => ({ family: f.familyName, glyphs: f.glyphCount, custom: f.isCustomFont })) });
+      } catch (error) {
+        actual.push({ card: i + 1, error: error.message });
+      }
+    }
+    await client.detach();
+  } catch (error) {
+    actual = [{ error: error.message }];
+  }
+  return { ...computed, actual };
+}
+
 async function renderSet(browser, setDir, reportFonts) {
   const page = await browser.newPage();
   await page.setViewport({ width: CARD_WIDTH, height: CARD_HEIGHT, deviceScaleFactor: 1 });
@@ -307,26 +361,8 @@ async function renderSet(browser, setDir, reportFonts) {
     if (document.fonts && document.fonts.ready) await document.fonts.ready;
   });
 
-  if (reportFonts) {
-    const report = await page.evaluate(() => {
-      const el = document.querySelector('h1') || document.querySelector('p') || document.body;
-      const probe = document.createElement('span');
-      probe.textContent = '한글 가나다';
-      probe.style.cssText = "position:absolute;visibility:hidden;font:400 100px 'Pretendard'";
-      document.body.appendChild(probe);
-      const measured = probe.getBoundingClientRect().width;
-      probe.remove();
-      return {
-        family: getComputedStyle(el).fontFamily,
-        weight: getComputedStyle(el).fontWeight,
-        pretendard400: document.fonts.check("400 40px 'Pretendard'"),
-        pretendard700: document.fonts.check("700 40px 'Pretendard'"),
-        notoSerif600: document.fonts.check("600 40px 'Noto Serif KR'"),
-        koreanProbeWidth: Math.round(measured),
-      };
-    });
-    console.log('font report:', JSON.stringify(report));
-  }
+  const fontReport = await fontProof(page);
+  console.log('font report ' + JSON.stringify({ set: path.basename(setDir), ...fontReport }));
 
   await new Promise((r) => setTimeout(r, 300));
 
