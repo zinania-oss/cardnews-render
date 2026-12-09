@@ -170,6 +170,86 @@ async function listCardSets(root) {
   return sets.sort();
 }
 
+// ── Motion cards ─────────────────────────────────────────────────────────────
+// A set may ship `motion.html` next to `index.html`. That page is expected to
+// expose window.__seek(tMs) which sets every animated element to its state at
+// tMs, and optionally window.__DURATION (ms) and window.__FPS. We step through
+// time, screenshot each frame, and encode with ffmpeg — deterministic output,
+// no realtime capture, no dropped frames.
+const DEFAULT_MOTION_MS = 4000;
+const DEFAULT_FPS = 30;
+
+async function renderMotion(browser, setDir) {
+  const motionPath = path.join(setDir, 'motion.html');
+  try {
+    await fs.access(motionPath);
+  } catch {
+    return null;
+  }
+
+  // Optional motion.json: {"width":1080,"height":1920,"duration":4000,"fps":30}
+  let conf = {};
+  try {
+    conf = JSON.parse(await fs.readFile(path.join(setDir, 'motion.json'), 'utf8'));
+  } catch {
+    // no per-set config, use defaults (4:5 card size)
+  }
+  const width = Number(conf.width) || CARD_WIDTH;
+  const height = Number(conf.height) || CARD_HEIGHT;
+
+  const page = await browser.newPage();
+  await page.setViewport({ width, height, deviceScaleFactor: 1 });
+  await page.goto('file://' + path.resolve(motionPath), { waitUntil: 'networkidle0' });
+  await page.addStyleTag({ content: fontFaceCss() });
+  await page.evaluate(async () => {
+    const loads = [];
+    for (const font of ["400 40px 'Pretendard'", "700 40px 'Pretendard'", "800 40px 'Pretendard'"]) {
+      loads.push(document.fonts.load(font, '한글'));
+    }
+    await Promise.all(loads);
+    if (document.fonts && document.fonts.ready) await document.fonts.ready;
+  });
+
+  const meta = await page.evaluate(() => ({
+    seek: typeof window.__seek === 'function',
+    duration: Number(window.__DURATION) || null,
+    fps: Number(window.__FPS) || null,
+  }));
+  if (!meta.seek) {
+    console.log('WARN motion: motion.html has no window.__seek(t) — skipping video for', setDir);
+    await page.close();
+    return null;
+  }
+
+  const duration = Number(conf.duration) || meta.duration || DEFAULT_MOTION_MS;
+  const fps = Number(conf.fps) || meta.fps || DEFAULT_FPS;
+  const frameCount = Math.round((duration / 1000) * fps);
+  const frameDir = path.join(os.tmpdir(), 'motion-' + path.basename(setDir));
+  await fs.rm(frameDir, { recursive: true, force: true });
+  await fs.mkdir(frameDir, { recursive: true });
+
+  for (let i = 0; i < frameCount; i += 1) {
+    const t = Math.round((i * 1000) / fps);
+    await page.evaluate((ms) => window.__seek(ms), t);
+    const file = path.join(frameDir, `frame_${String(i).padStart(4, '0')}.png`);
+    await page.screenshot({ path: file, type: 'png', clip: { x: 0, y: 0, width, height } });
+  }
+  await page.close();
+
+  const outDir = path.join(setDir, 'out');
+  await fs.mkdir(outDir, { recursive: true });
+  const mp4 = path.join(outDir, 'motion.mp4');
+  // H.264 + yuv420p + faststart so Instagram and browsers accept it as-is.
+  execSync(
+    `ffmpeg -y -loglevel error -framerate ${fps} -i "${path.join(frameDir, 'frame_%04d.png')}" ` +
+      `-c:v libx264 -preset medium -crf 20 -pix_fmt yuv420p -movflags +faststart "${mp4}"`,
+    { stdio: 'inherit', timeout: 600000 },
+  );
+  const stat = await fs.stat(mp4);
+  console.log(`motion: ${path.relative(process.cwd(), mp4)} ${frameCount} frames @${fps}fps, ${(stat.size / 1024).toFixed(0)}KB`);
+  return mp4;
+}
+
 async function renderSet(browser, setDir, reportFonts) {
   const page = await browser.newPage();
   await page.setViewport({ width: CARD_WIDTH, height: CARD_HEIGHT, deviceScaleFactor: 1 });
@@ -258,6 +338,15 @@ for (const [index, setDir] of setDirs.entries()) {
   const files = await renderSet(browser, setDir, index === 0);
   total += files.length;
   for (const file of files) console.log('rendered', file);
+  try {
+    const video = await renderMotion(browser, setDir);
+    if (video) {
+      total += 1;
+      console.log('rendered', video);
+    }
+  } catch (error) {
+    console.log('WARN motion failed for', setDir, '—', error.message);
+  }
 }
 await browser.close();
 console.log(`done: ${setDirs.length} set(s), ${total} image(s)`);
