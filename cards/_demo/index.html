@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>render test</title>
+<style>
+  @page { margin: 0; }
+  html, body { margin: 0; padding: 0; background: #ddd; }
+  .card {
+    width: 1080px; height: 1350px; box-sizing: border-box;
+    padding: 96px; display: flex; flex-direction: column; justify-content: space-between;
+    font-family: "Noto Sans CJK KR", "Noto Sans KR", sans-serif;
+  }
+  .a { background: #111; color: #fff; }
+  .b { background: #FBFAF7; color: #111; }
+  .c { background: #2563EB; color: #fff; }
+  h1 { font-size: 108px; line-height: 1.18; letter-spacing: -0.03em; margin: 0; font-weight: 800; }
+  p  { font-size: 40px; line-height: 1.6; margin: 24px 0 0; opacity: .85; }
+  small { font-size: 28px; letter-spacing: .12em; opacity: .6; }
+</style>
+</head>
+<body>
+
+<section class="card a" data-card>
+  <small>RENDER TEST · 01</small>
+  <div>
+    <h1>한글이 잘 나오는지<br>확인하는 표지입니다</h1>
+    <p>1080×1350 · 폰트 렌더 확인 · 줄바꿈 확인</p>
+  </div>
+  <small>github actions · puppeteer · chrome</small>
+</section>
+
+<section class="card b" data-card>
+  <small>RENDER TEST · 02</small>
+  <div>
+    <h1>두 번째 카드</h1>
+    <p>밝은 배경에서도 확인합니다. 숫자 1,234,567 · 영문 ABCdef · 기호 → ✓ ✕</p>
+  </div>
+  <small>footer line</small>
+</section>
+
+<section class="card c" data-card>
+  <small>RENDER TEST · 03</small>
+  <div>
+    <h1>세 번째 카드</h1>
+    <p>렌더가 끝나면 out 폴더에 01.png · 02.png · 03.png 가 생깁니다.</p>
+  </div>
+  <small>end</small>
+</section>
+
+</body>
+</html>
