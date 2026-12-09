@@ -1,9 +1,17 @@
 // Renders each card set in cards/<set>/index.html to PNG files in cards/<set>/out/.
 // Runs on GitHub Actions (Chrome is preinstalled on ubuntu-latest runners).
 // No local machine involved: the workflow runs this file and commits the PNGs back to the repo.
+//
+// Korean font bootstrap (added 2026-12-09):
+// the runner has no Korean font, so Korean text rendered as tofu boxes (□).
+// Before rendering we (1) install Noto CJK system fonts, (2) download Pretendard +
+// Noto Serif KR, (3) register them via fontconfig so generic families resolve to them,
+// and (4) inject @font-face into every page. A font report is printed to the log.
 
 import fs from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
+import { execSync } from 'node:child_process';
 import puppeteer from 'puppeteer-core';
 
 const CARD_WIDTH = 1080;
@@ -18,6 +26,21 @@ const CANDIDATE_BROWSERS = [
   '/usr/bin/chromium',
 ].filter(Boolean);
 
+const FONT_DIR = path.join(os.tmpdir(), 'kr-fonts');
+const CDN = {
+  pretendard: 'https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/woff2',
+  notoSerif: 'https://cdn.jsdelivr.net/npm/@fontsource/noto-serif-kr@5.0.0/files',
+};
+const WEB_FONTS = [
+  { family: 'Pretendard', file: 'Pretendard-Regular.woff2', weight: 400, url: `${CDN.pretendard}/Pretendard-Regular.woff2` },
+  { family: 'Pretendard', file: 'Pretendard-Medium.woff2', weight: 500, url: `${CDN.pretendard}/Pretendard-Medium.woff2` },
+  { family: 'Pretendard', file: 'Pretendard-SemiBold.woff2', weight: 600, url: `${CDN.pretendard}/Pretendard-SemiBold.woff2` },
+  { family: 'Pretendard', file: 'Pretendard-Bold.woff2', weight: 700, url: `${CDN.pretendard}/Pretendard-Bold.woff2` },
+  { family: 'Pretendard', file: 'Pretendard-ExtraBold.woff2', weight: 800, url: `${CDN.pretendard}/Pretendard-ExtraBold.woff2` },
+  { family: 'Noto Serif KR', file: 'noto-serif-kr-400.woff2', weight: 400, url: `${CDN.notoSerif}/noto-serif-kr-korean-400-normal.woff2` },
+  { family: 'Noto Serif KR', file: 'noto-serif-kr-600.woff2', weight: 600, url: `${CDN.notoSerif}/noto-serif-kr-korean-600-normal.woff2` },
+];
+
 async function findBrowser() {
   for (const candidate of CANDIDATE_BROWSERS) {
     try {
@@ -28,6 +51,102 @@ async function findBrowser() {
     }
   }
   throw new Error('No Chrome/Chromium binary found. Checked: ' + CANDIDATE_BROWSERS.join(', '));
+}
+
+function installSystemFonts() {
+  try {
+    execSync('sudo apt-get update -qq', { stdio: 'inherit', timeout: 240000 });
+    execSync('sudo apt-get install -y -qq fonts-noto-cjk fonts-noto-cjk-extra', {
+      stdio: 'inherit',
+      timeout: 300000,
+    });
+    console.log('system fonts: fonts-noto-cjk installed');
+  } catch (error) {
+    console.log('WARN system font install failed (continuing with web fonts):', error.message);
+  }
+}
+
+async function downloadWebFonts() {
+  await fs.mkdir(FONT_DIR, { recursive: true });
+  let ok = 0;
+  for (const font of WEB_FONTS) {
+    const target = path.join(FONT_DIR, font.file);
+    try {
+      const res = await fetch(font.url);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const buf = Buffer.from(await res.arrayBuffer());
+      if (buf.length < 10000) throw new Error(`suspiciously small: ${buf.length} bytes`);
+      await fs.writeFile(target, buf);
+      ok += 1;
+    } catch (error) {
+      console.log(`WARN font download failed: ${font.family} ${font.weight} — ${error.message}`);
+    }
+  }
+  console.log(`web fonts: ${ok}/${WEB_FONTS.length} downloaded to ${FONT_DIR}`);
+}
+
+function registerFontconfigAliases() {
+  const home = os.homedir();
+  const confDir = path.join(home, '.config', 'fontconfig');
+  const confPath = path.join(confDir, 'fonts.conf');
+  const sansAliases = ['sans-serif', 'system-ui', '-apple-system', 'Helvetica', 'Helvetica Neue', 'Arial', 'Inter', 'Roboto', 'Segoe UI'];
+  const serifAliases = ['serif', 'Georgia', 'Times New Roman'];
+  const aliasRules = (names, family) =>
+    names
+      .map(
+        (name) => `  <match target="pattern">
+    <test qual="any" name="family"><string>${name}</string></test>
+    <edit name="family" mode="assign" binding="strong"><string>${family}</string></edit>
+  </match>`,
+      )
+      .join('\n');
+  const xml = `<?xml version="1.0"?>
+<!DOCTYPE fontconfig SYSTEM "fonts.dtd">
+<fontconfig>
+${aliasRules(sansAliases, 'Pretendard')}
+${aliasRules(serifAliases, 'Noto Serif CJK KR')}
+</fontconfig>
+`;
+  return (async () => {
+    try {
+      await fs.mkdir(confDir, { recursive: true });
+      await fs.writeFile(confPath, xml);
+      execSync('fc-cache -f', { stdio: 'inherit', timeout: 120000 });
+      console.log('fontconfig: aliases registered (sans→Pretendard, serif→Noto Serif CJK KR)');
+    } catch (error) {
+      console.log('WARN fontconfig aliases failed:', error.message);
+    }
+  })();
+}
+
+function koreanFontInventory() {
+  try {
+    const out = execSync("fc-list :lang=ko family | sort -u | head -12", {
+      encoding: 'utf8',
+      timeout: 60000,
+    }).trim();
+    console.log('fontconfig korean families:', out.replace(/\n/g, ' | ') || '(none)');
+  } catch (error) {
+    console.log('WARN fc-list failed:', error.message);
+  }
+}
+
+function fontFaceCss() {
+  return WEB_FONTS.map(
+      (font) =>
+        `@font-face{font-family:'${font.family}';font-style:normal;font-weight:${font.weight};font-display:block;src:url('file://${path.join(
+          FONT_DIR,
+          font.file,
+        )}') format('woff2');}`,
+    )
+    .join('\n');
+}
+
+async function bootstrapFonts() {
+  installSystemFonts();
+  await downloadWebFonts();
+  await registerFontconfigAliases();
+  koreanFontInventory();
 }
 
 async function listCardSets(root) {
@@ -51,14 +170,50 @@ async function listCardSets(root) {
   return sets.sort();
 }
 
-async function renderSet(browser, setDir) {
+async function renderSet(browser, setDir, reportFonts) {
   const page = await browser.newPage();
   await page.setViewport({ width: CARD_WIDTH, height: CARD_HEIGHT, deviceScaleFactor: 1 });
   const fileUrl = 'file://' + path.resolve(setDir, 'index.html');
   await page.goto(fileUrl, { waitUntil: 'networkidle0' });
+
+  // Inject Korean web fonts, then wait for them to actually load.
+  await page.addStyleTag({ content: fontFaceCss() });
   await page.evaluate(async () => {
+    const loads = [];
+    for (const font of [
+      "400 40px 'Pretendard'",
+      "500 40px 'Pretendard'",
+      "700 40px 'Pretendard'",
+      "800 40px 'Pretendard'",
+      "400 40px 'Noto Serif KR'",
+    ]) {
+      loads.push(document.fonts.load(font, '한글'));
+    }
+    await Promise.all(loads);
     if (document.fonts && document.fonts.ready) await document.fonts.ready;
   });
+
+  if (reportFonts) {
+    const report = await page.evaluate(() => {
+      const el = document.querySelector('h1') || document.querySelector('p') || document.body;
+      const probe = document.createElement('span');
+      probe.textContent = '한글 가나다';
+      probe.style.cssText = "position:absolute;visibility:hidden;font:400 100px 'Pretendard'";
+      document.body.appendChild(probe);
+      const measured = probe.getBoundingClientRect().width;
+      probe.remove();
+      return {
+        family: getComputedStyle(el).fontFamily,
+        weight: getComputedStyle(el).fontWeight,
+        pretendard400: document.fonts.check("400 40px 'Pretendard'"),
+        pretendard700: document.fonts.check("700 40px 'Pretendard'"),
+        notoSerif600: document.fonts.check("600 40px 'Noto Serif KR'"),
+        koreanProbeWidth: Math.round(measured),
+      };
+    });
+    console.log('font report:', JSON.stringify(report));
+  }
+
   await new Promise((r) => setTimeout(r, 300));
 
   const cards = await page.$$('[data-card]');
@@ -91,14 +246,16 @@ if (setDirs.length === 0) {
   process.exit(0);
 }
 
+await bootstrapFonts();
+
 const browser = await puppeteer.launch({
   executablePath: await findBrowser(),
   args: ['--no-sandbox', '--disable-dev-shm-usage', '--font-render-hinting=none'],
 });
 
 let total = 0;
-for (const setDir of setDirs) {
-  const files = await renderSet(browser, setDir);
+for (const [index, setDir] of setDirs.entries()) {
+  const files = await renderSet(browser, setDir, index === 0);
   total += files.length;
   for (const file of files) console.log('rendered', file);
 }
