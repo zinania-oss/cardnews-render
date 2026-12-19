@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <title>오픈AI GPT-Live-1.2 출시 속보</title>
+  <style>
+    @import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css');
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      width: 1080px;
+      height: 1350px;
+      background: #0B1115;
+      font-family: 'Pretendard', 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif;
+      color: #F4F7F9;
+      -webkit-font-smoothing: antialiased;
+    }
+    section[data-card] {
+      width: 1080px;
+      height: 1350px;
+      padding: 88px 88px 80px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      background:
+        radial-gradient(900px 640px at 88% 12%, rgba(14, 139, 168, 0.24), transparent 65%),
+        radial-gradient(700px 500px at 10% 90%, rgba(14, 139, 168, 0.12), transparent 65%),
+        #0B1115;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      position: relative;
+    }
+    .top { display: flex; align-items: center; justify-content: space-between; }
+    .badge {
+      display: inline-flex; align-items: center; gap: 12px;
+      padding: 12px 24px; border-radius: 999px;
+      background: rgba(14, 139, 168, 0.16);
+      border: 1.5px solid #0E8BA8;
+      color: #5ED4EE; font-size: 28px; font-weight: 700;
+    }
+    .dot { width: 12px; height: 12px; border-radius: 50%; background: #0E8BA8; box-shadow: 0 0 14px #0E8BA8; }
+    .category { font-size: 26px; font-weight: 600; color: #8CA0AD; letter-spacing: 0.04em; }
+    .main { display: flex; flex-direction: column; gap: 36px; }
+    .headline {
+      font-size: 74px; line-height: 1.18; font-weight: 800;
+      letter-spacing: -0.03em; color: #FFFFFF; word-break: keep-all;
+    }
+    .headline .accent { color: #38C6E8; }
+    .summary {
+      font-size: 36px; line-height: 1.5; font-weight: 500;
+      color: #D2DDE4; letter-spacing: -0.02em; word-break: keep-all;
+    }
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 20px;
+      margin-top: 8px;
+    }
+    .metric-box {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(56, 198, 232, 0.25);
+      border-radius: 22px;
+      padding: 32px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .metric-label { font-size: 24px; font-weight: 600; color: #8CA0AD; }
+    .metric-val { font-size: 44px; font-weight: 800; color: #38C6E8; letter-spacing: -0.02em; }
+    .metric-sub { font-size: 22px; font-weight: 500; color: #B9C8D2; line-height: 1.35; }
+    .footer {
+      display: flex; align-items: center; justify-content: space-between;
+      padding-top: 32px; border-top: 1px solid rgba(255, 255, 255, 0.12);
+      font-size: 26px; color: #8CA0AD;
+    }
+    .source { font-weight: 600; color: #B9C8D2; }
+  </style>
+</head>
+<body>
+  <section data-card>
+    <div class="top">
+      <div class="badge"><span class="dot"></span>속보</div>
+      <div class="category">OPENAI · REALTIME VOICE & VIDEO</div>
+    </div>
+
+    <div class="main">
+      <h1 class="headline">오픈AI, 보고 듣고 말하는<br><span class="accent">‘GPT-라이브 1.2’</span> 출시</h1>
+      <p class="summary">음성을 들으면서 동시에 말하고, 카메라·폰 화면 공유 영상까지 실시간으로 파악해 먼저 반응하는 전이중(Full-Duplex) 모델입니다.</p>
+      <div class="metrics">
+        <div class="metric-box">
+          <span class="metric-label">핵심 기능</span>
+          <span class="metric-val">실시간 영상</span>
+          <span class="metric-sub">카메라·폰 화면 공유 보며 동시 대화</span>
+        </div>
+        <div class="metric-box">
+          <span class="metric-label">음성 업그레이드</span>
+          <span class="metric-val">15종 추가</span>
+          <span class="metric-sub">다국어 억양 개선 · 대화 끼어들기 조절</span>
+        </div>
+        <div class="metric-box">
+          <span class="metric-label">사용 대상</span>
+          <span class="metric-val">Plus 이상</span>
+          <span class="metric-sub">iOS·Android 앱 · 무료는 Quip 제공</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer">
+      <span class="source">출처 · OpenAI 공식 블로그 (12/18)</span>
+      <span>2026.12.19 · /D</span>
+    </div>
+  </section>
+</body>
+</html>
