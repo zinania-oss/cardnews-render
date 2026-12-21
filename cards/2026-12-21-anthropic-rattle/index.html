@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <title>앤트로픽 Rattle 오픈소스 공개 속보</title>
+  <style>
+    @import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css');
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      width: 1080px;
+      height: 1350px;
+      background: #0B1115;
+      font-family: 'Pretendard', 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif;
+      color: #F4F7F9;
+      -webkit-font-smoothing: antialiased;
+    }
+    section[data-card] {
+      width: 1080px;
+      height: 1350px;
+      padding: 88px 88px 80px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      background:
+        radial-gradient(900px 640px at 88% 12%, rgba(14, 139, 168, 0.24), transparent 65%),
+        radial-gradient(700px 500px at 10% 90%, rgba(14, 139, 168, 0.12), transparent 65%),
+        #0B1115;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      position: relative;
+    }
+    .top { display: flex; align-items: center; justify-content: space-between; }
+    .badge {
+      display: inline-flex; align-items: center; gap: 12px;
+      padding: 12px 24px; border-radius: 999px;
+      background: rgba(14, 139, 168, 0.16);
+      border: 1.5px solid #0E8BA8;
+      color: #5ED4EE; font-size: 28px; font-weight: 700;
+    }
+    .dot { width: 12px; height: 12px; border-radius: 50%; background: #0E8BA8; box-shadow: 0 0 14px #0E8BA8; }
+    .category { font-size: 26px; font-weight: 600; color: #8CA0AD; letter-spacing: 0.04em; }
+    .main { display: flex; flex-direction: column; gap: 36px; }
+    .headline {
+      font-size: 70px; line-height: 1.18; font-weight: 800;
+      letter-spacing: -0.03em; color: #FFFFFF; word-break: keep-all;
+    }
+    .headline .accent { color: #38C6E8; }
+    .summary {
+      font-size: 35px; line-height: 1.52; font-weight: 500;
+      color: #D2DDE4; letter-spacing: -0.02em; word-break: keep-all;
+    }
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 20px;
+      margin-top: 8px;
+    }
+    .metric-box {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(56, 198, 232, 0.25);
+      border-radius: 22px;
+      padding: 32px 26px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .metric-label { font-size: 24px; font-weight: 600; color: #8CA0AD; word-break: keep-all; }
+    .metric-val { font-size: 38px; font-weight: 800; color: #38C6E8; letter-spacing: -0.02em; word-break: keep-all; }
+    .metric-sub { font-size: 22px; font-weight: 500; color: #B9C8D2; line-height: 1.38; word-break: keep-all; }
+    .footer {
+      display: flex; align-items: center; justify-content: space-between;
+      padding-top: 32px; border-top: 1px solid rgba(255, 255, 255, 0.12);
+      font-size: 26px; color: #8CA0AD;
+    }
+    .source { font-weight: 600; color: #B9C8D2; }
+  </style>
+</head>
+<body>
+  <section data-card>
+    <div class="top">
+      <div class="badge"><span class="dot"></span>속보</div>
+      <div class="category">ANTHROPIC · OPEN SOURCE</div>
+    </div>
+
+    <div class="main">
+      <h1 class="headline">앤트로픽, AI 코드 증명하는<br><span class="accent">새 언어 ‘래틀’</span> 오픈소스 공개</h1>
+      <p class="summary">AI가 코드를 짜는 시대를 겨냥해, 프로그램이 요구사항대로 작동하는지 수학적으로 증명하는 러스트(Rust) 계열 언어를 공개했습니다.</p>
+      <div class="metrics">
+        <div class="metric-box">
+          <span class="metric-label">핵심 기능</span>
+          <span class="metric-val">형식 검증</span>
+          <span class="metric-sub">AnTT 도구로 명세 충족 수학 증명</span>
+        </div>
+        <div class="metric-box">
+          <span class="metric-label">깃허브 반응</span>
+          <span class="metric-val">스타 2.7만+</span>
+          <span class="metric-sub">공개 나흘 만에 27,600개 돌파</span>
+        </div>
+        <div class="metric-box">
+          <span class="metric-label">사용 조건</span>
+          <span class="metric-val">연구용 프리뷰</span>
+          <span class="metric-sub">Apache 2.0 · 실서비스 사용 금지</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer">
+      <div class="source">출처 · Anthropic GitHub (rattle)</div>
+      <div>2026.12.21 · /D</div>
+    </div>
+  </section>
+</body>
+</html>
